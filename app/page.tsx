@@ -1,65 +1,174 @@
-import Image from "next/image";
+'use client';
+
+import { useState } from 'react';
+import ThemeSection from '@/components/ThemeSection';
+import GenerationSettings from '@/components/GenerationSettings';
+import HashtagSection from '@/components/HashtagSection';
+import PhraseSection from '@/components/PhraseSection';
+import ArticleOutput from '@/components/ArticleOutput';
+import PostHistory from '@/components/PostHistory';
+import { generateArticle } from '@/lib/articleGenerator';
+import { addPostHistory } from '@/lib/storage';
+import type { WordCount, Gender, AgeGroup, EmotionalTone, HashtagPosition, PhrasePosition } from '@/lib/types';
+
+const DEFAULT_HASHTAGS = ['#恋愛', '#片思い', '#恋バナ', '#あるある', '#恋愛相談'];
 
 export default function Home() {
+  // Theme
+  const [theme, setTheme] = useState('');
+
+  // Generation settings
+  const [wordCount, setWordCount] = useState<WordCount>(300);
+  const [gender, setGender] = useState<Gender>('all');
+  const [ageGroup, setAgeGroup] = useState<AgeGroup>('all');
+  const [emotionalTone, setEmotionalTone] = useState<EmotionalTone>('empathy');
+
+  // Hashtags
+  const [hashtags, setHashtags] = useState<string[]>(DEFAULT_HASHTAGS);
+  const [hashtagPosition, setHashtagPosition] = useState<HashtagPosition>('inline');
+
+  // Phrase
+  const [phrase, setPhrase] = useState('');
+  const [phrasePosition, setPhrasePosition] = useState<PhrasePosition>('after');
+
+  // Output
+  const [article, setArticle] = useState('');
+  const [regenerateSeed, setRegenerateSeed] = useState(0);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
+  const [reusedArticle, setReusedArticle] = useState('');
+
+  function handleGenerate() {
+    if (!theme) return;
+    const result = generateArticle(
+      { theme, wordCount, gender, ageGroup, emotionalTone, hashtags, hashtagPosition, phrase, phrasePosition },
+      regenerateSeed,
+    );
+    setArticle(result);
+    setReusedArticle('');
+  }
+
+  function handleRegenerate() {
+    const newSeed = regenerateSeed + 1;
+    setRegenerateSeed(newSeed);
+    const result = generateArticle(
+      { theme, wordCount, gender, ageGroup, emotionalTone, hashtags, hashtagPosition, phrase, phrasePosition },
+      newSeed,
+    );
+    setArticle(result);
+    setReusedArticle('');
+  }
+
+  function handlePost() {
+    if (article) {
+      addPostHistory({ theme, wordCount, article });
+      setHistoryRefreshKey((k) => k + 1);
+    }
+    window.open('https://www.tiktok.com/', '_blank');
+  }
+
+  function handleReuse(a: string) {
+    setReusedArticle(a);
+    setArticle(a);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  const displayArticle = reusedArticle || article;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div style={{ maxWidth: 480, margin: '0 auto', padding: '0 16px 80px' }}>
+      {/* Header */}
+      <header
+        style={{
+          background: 'linear-gradient(135deg, #7c3aed 0%, #5b21b6 60%, #1e1b4b 100%)',
+          borderBottom: '1px solid rgba(124,58,237,0.4)',
+          margin: '0 -16px 20px',
+          padding: '20px 24px',
+          position: 'sticky',
+          top: 0,
+          zIndex: 50,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <h1 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'white', margin: 0, lineHeight: 1.2 }}>
+              💜 LOVE BUZZ
+            </h1>
+            <p style={{ fontSize: '0.7rem', color: 'rgba(255,255,255,0.7)', margin: '2px 0 0', letterSpacing: '0.1em' }}>
+              TikTok恋愛記事ジェネレーター
+            </p>
+          </div>
+          <div
+            style={{
+              background: 'rgba(245,158,11,0.15)',
+              border: '1px solid rgba(245,158,11,0.4)',
+              borderRadius: 20,
+              padding: '4px 12px',
+              fontSize: '0.7rem',
+              color: '#fcd34d',
+              fontWeight: 700,
+            }}
+          >
+            API不要
+          </div>
+        </div>
+      </header>
+
+      {/* Sections */}
+      <ThemeSection value={theme} onChange={setTheme} />
+      <GenerationSettings
+        wordCount={wordCount}
+        gender={gender}
+        ageGroup={ageGroup}
+        emotionalTone={emotionalTone}
+        onWordCountChange={setWordCount}
+        onGenderChange={setGender}
+        onAgeGroupChange={setAgeGroup}
+        onEmotionalToneChange={setEmotionalTone}
+      />
+      <HashtagSection
+        hashtags={hashtags}
+        position={hashtagPosition}
+        onHashtagsChange={setHashtags}
+        onPositionChange={setHashtagPosition}
+      />
+      <PhraseSection
+        phrase={phrase}
+        position={phrasePosition}
+        onPhraseChange={setPhrase}
+        onPositionChange={setPhrasePosition}
+      />
+
+      {/* Generate button */}
+      <div style={{ marginBottom: 16 }}>
+        <button
+          className="btn-generate"
+          onClick={handleGenerate}
+          disabled={!theme}
+        >
+          ✨ 記事を生成する
+        </button>
+        {!theme && (
+          <p style={{ textAlign: 'center', fontSize: '0.75rem', color: '#6b7280', marginTop: 6 }}>
+            テーマを選択または入力してください
           </p>
+        )}
+      </div>
+
+      {/* Article output */}
+      {displayArticle && (
+        <div className="fade-in">
+          <ArticleOutput
+            article={displayArticle}
+            hashtags={hashtags}
+            hashtagPosition={hashtagPosition}
+            onRegenerate={handleRegenerate}
+            onPost={handlePost}
+          />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      )}
+
+      {/* Post history */}
+      <PostHistory refreshKey={historyRefreshKey} onReuse={handleReuse} />
     </div>
   );
 }
